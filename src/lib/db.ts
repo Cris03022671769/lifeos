@@ -17,16 +17,12 @@ function openDatabase(): Promise<IDBDatabase> {
 }
 
 export async function readState<T>(key: string, fallback: T): Promise<T> {
-  try {
-    const db = await openDatabase()
-    return await new Promise((resolve, reject) => {
-      const request = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).get(key)
-      request.onsuccess = () => resolve((request.result as T | undefined) ?? fallback)
-      request.onerror = () => reject(request.error)
-    })
-  } catch {
-    return fallback
-  }
+  const db = await openDatabase()
+  return await new Promise((resolve, reject) => {
+    const request = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).get(key)
+    request.onsuccess = () => resolve((request.result as T | undefined) ?? fallback)
+    request.onerror = () => reject(request.error)
+  })
 }
 
 export async function writeState<T>(key: string, value: T): Promise<void> {
@@ -36,5 +32,6 @@ export async function writeState<T>(key: string, value: T): Promise<void> {
     transaction.objectStore(STORE_NAME).put(value, key)
     transaction.oncomplete = () => resolve()
     transaction.onerror = () => reject(transaction.error)
+    transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB transaction was aborted'))
   })
 }

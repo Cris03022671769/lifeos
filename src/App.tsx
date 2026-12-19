@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   Activity, ArrowDownRight, ArrowRight, Bell, CalendarDays, Check,
-  CheckCheck, ChevronDown, CircleHelp, Command, Flame, FolderKanban,
+  CheckCheck, ChevronDown, CircleHelp, Flame, FolderKanban,
   Goal, LayoutDashboard, Menu, Plus, Search, Settings2, Sparkles,
   Target, TrendingUp, X, Zap, MoreHorizontal
 } from 'lucide-react'
@@ -41,24 +41,60 @@ function App() {
   const [tasks, setTasks] = useState<Task[]>(initialTasks)
   const [habits, setHabits] = useState<Habit[]>(initialHabits)
   const [ready, setReady] = useState(false)
+  const [storageAvailable, setStorageAvailable] = useState(false)
+  const [storageError, setStorageError] = useState<string | null>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [addingTask, setAddingTask] = useState(false)
   const [newTask, setNewTask] = useState('')
   const [search, setSearch] = useState('')
 
   useEffect(() => {
-    Promise.all([
-      readState<Task[]>('tasks', initialTasks),
-      readState<Habit[]>('habits', initialHabits),
-    ]).then(([savedTasks, savedHabits]) => {
-      setTasks(savedTasks)
-      setHabits(savedHabits)
+    let cancelled = false
+
+    async function loadState() {
+      const [savedTasks, savedHabits] = await Promise.allSettled([
+        readState<Task[]>('tasks', initialTasks),
+        readState<Habit[]>('habits', initialHabits),
+      ])
+
+      if (cancelled) return
+
+      const tasksLoaded = savedTasks.status === 'fulfilled'
+      const habitsLoaded = savedHabits.status === 'fulfilled'
+
+      setTasks(tasksLoaded ? savedTasks.value : initialTasks)
+      setHabits(habitsLoaded ? savedHabits.value : initialHabits)
+      setStorageAvailable(tasksLoaded && habitsLoaded)
       setReady(true)
-    })
+
+      if (!tasksLoaded || !habitsLoaded) {
+        const failures = [
+          savedTasks.status === 'rejected' ? `tareas: ${String(savedTasks.reason)}` : null,
+          savedHabits.status === 'rejected' ? `hábitos: ${String(savedHabits.reason)}` : null,
+        ].filter(Boolean).join('; ')
+        setStorageError(`No se pudieron cargar los datos locales (${failures}). Los cambios no se guardarán.`)
+      }
+    }
+
+    void loadState()
+    return () => { cancelled = true }
   }, [])
 
-  useEffect(() => { if (ready) void writeState('tasks', tasks) }, [tasks, ready])
-  useEffect(() => { if (ready) void writeState('habits', habits) }, [habits, ready])
+  useEffect(() => {
+    if (!ready || !storageAvailable) return
+    void writeState('tasks', tasks).catch(error => {
+      setStorageAvailable(false)
+      setStorageError(`No se pudieron guardar las tareas: ${String(error)}`)
+    })
+  }, [tasks, ready, storageAvailable])
+
+  useEffect(() => {
+    if (!ready || !storageAvailable) return
+    void writeState('habits', habits).catch(error => {
+      setStorageAvailable(false)
+      setStorageError(`No se pudieron guardar los hábitos: ${String(error)}`)
+    })
+  }, [habits, ready, storageAvailable])
 
   const completed = tasks.filter(task => task.done).length
   const progress = tasks.length ? Math.round((completed / tasks.length) * 100) : 0
@@ -140,6 +176,7 @@ function App() {
         </header>
 
         <div className="content">
+          {storageError && <div className="empty-state storage-warning" role="alert">{storageError}</div>}
           <section className="welcome-row">
             <div>
               <div className="eyebrow"><span className="live-dot"/> YOUR PERSONAL OVERVIEW</div>

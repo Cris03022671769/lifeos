@@ -48,7 +48,7 @@ src/
 Los módulos Calendar, Goals, Projects y Analytics tienen navegación inicial, pero todavía no implementan sus flujos completos. Los datos de objetivos y gráficos son ilustrativos y no deben interpretarse como métricas calculadas.
 
 ## Privacidad y funcionamiento offline
-La información de tareas y hábitos se guarda en IndexedDB en el navegador. No se envía a ningún servidor. Las fuentes de Google Fonts requieren conexión para descargarse; el resto de la interfaz funciona localmente una vez instaladas las dependencias.
+La información de tareas y hábitos se guarda en IndexedDB en el navegador. No se envía a ningún servidor. Si el almacenamiento local no está disponible, la app muestra un aviso y evita sobrescribir los datos guardados con los valores de demostración. Las fuentes de Google Fonts requieren conexión para descargarse; el resto de la interfaz funciona localmente una vez instaladas las dependencias.
 
 ## Próximos hitos
 1. Ajustar el Dashboard contra la exportación original de Stitch.
